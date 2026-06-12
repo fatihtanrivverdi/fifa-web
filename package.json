@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:api": "node --conditions=react-server --import tsx scripts/test-apifootball.ts && node --conditions=react-server --import tsx scripts/test-apifootball-edge.ts"
   },
   "dependencies": {
     "next": "^16.2.9",
@@ -19,6 +20,8 @@
     "@types/react-dom": "^19.0.0",
     "eslint": "^9.17.0",
     "eslint-config-next": "^16.2.9",
+    "server-only": "^0.0.1",
+    "tsx": "^4.22.4",
     "typescript": "^5.7.0"
   }
 }
