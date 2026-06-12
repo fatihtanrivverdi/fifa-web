@@ -12,6 +12,8 @@ export const metadata = {
   title: "Statistics · World Cup AI Predictor",
 };
 
+export const revalidate = 60;
+
 function Leaderboard({
   rows,
   unit,
@@ -56,12 +58,14 @@ function Leaderboard({
   );
 }
 
-export default function StatsPage() {
-  const standings = computeStandings();
-  const scorers = topScorers(8);
-  const assists = topAssists(8);
-  const rated = topRated(8);
-  const odds = titleOdds();
+export default async function StatsPage() {
+  const [standings, scorers, assists, rated, odds] = await Promise.all([
+    computeStandings(),
+    topScorers(8),
+    topAssists(8),
+    topRated(8),
+    titleOdds(),
+  ]);
   const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 
   return (

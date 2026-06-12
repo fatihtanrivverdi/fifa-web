@@ -1,5 +1,5 @@
 import type { Team, Player } from "./types";
-import { teams, players, matches, getTeam } from "./data";
+import { getTeams, getMatches, getPlayersByTeam } from "./source";
 
 /** League / group table row. */
 export interface Standing {
@@ -18,7 +18,8 @@ export interface Standing {
  * Build group standings from completed matches.
  * Only finished matches count toward the table (live games are provisional).
  */
-export function computeStandings(): Record<string, Standing[]> {
+export async function computeStandings(): Promise<Record<string, Standing[]>> {
+  const [teams, matches] = await Promise.all([getTeams(), getMatches()]);
   const rows = new Map<string, Standing>();
   for (const team of teams) {
     rows.set(team.id, {
@@ -89,25 +90,37 @@ export interface LeaderRow {
   value: number;
 }
 
-export function topScorers(limit = 10): LeaderRow[] {
-  return players
-    .map((player) => ({ player, team: getTeam(player.teamId)!, value: player.stats.goals }))
+/** Gather every player together with their team, across all squads. */
+async function allPlayersWithTeam(): Promise<{ player: Player; team: Team }[]> {
+  const teams = await getTeams();
+  const squads = await Promise.all(teams.map((t) => getPlayersByTeam(t.id)));
+  return squads.flatMap((squad, i) =>
+    squad.map((player) => ({ player, team: teams[i] })),
+  );
+}
+
+export async function topScorers(limit = 10): Promise<LeaderRow[]> {
+  const rows = await allPlayersWithTeam();
+  return rows
+    .map(({ player, team }) => ({ player, team, value: player.stats.goals }))
     .filter((row) => row.value > 0)
     .sort((a, b) => b.value - a.value || b.player.stats.assists - a.player.stats.assists)
     .slice(0, limit);
 }
 
-export function topAssists(limit = 10): LeaderRow[] {
-  return players
-    .map((player) => ({ player, team: getTeam(player.teamId)!, value: player.stats.assists }))
+export async function topAssists(limit = 10): Promise<LeaderRow[]> {
+  const rows = await allPlayersWithTeam();
+  return rows
+    .map(({ player, team }) => ({ player, team, value: player.stats.assists }))
     .filter((row) => row.value > 0)
     .sort((a, b) => b.value - a.value || b.player.stats.goals - a.player.stats.goals)
     .slice(0, limit);
 }
 
-export function topRated(limit = 10): LeaderRow[] {
-  return players
-    .map((player) => ({ player, team: getTeam(player.teamId)!, value: player.stats.rating }))
+export async function topRated(limit = 10): Promise<LeaderRow[]> {
+  const rows = await allPlayersWithTeam();
+  return rows
+    .map(({ player, team }) => ({ player, team, value: player.stats.rating }))
     .sort((a, b) => b.value - a.value)
     .slice(0, limit);
 }
@@ -125,7 +138,8 @@ export interface TitleOdd {
  * favoured. This is a simple, explainable power ranking — not a full bracket
  * Monte Carlo simulation.
  */
-export function titleOdds(): TitleOdd[] {
+export async function titleOdds(): Promise<TitleOdd[]> {
+  const teams = await getTeams();
   const temperature = 3;
   const strengths = teams.map((team) => {
     const formPoints = team.form.reduce(

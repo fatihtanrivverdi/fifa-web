@@ -1,9 +1,13 @@
 import Link from "next/link";
-import { matches, teams } from "@/lib/data";
+import { getMatches, getTeams } from "@/lib/source";
 import MatchCard from "@/components/MatchCard";
 import FormRow from "@/components/FormRow";
 
-export default function HomePage() {
+export const revalidate = 60;
+
+export default async function HomePage() {
+  const [matches, teams] = await Promise.all([getMatches(), getTeams()]);
+
   const live = matches.filter((m) => m.status === "live");
   const upcoming = matches.filter((m) => m.status === "upcoming");
   const finished = matches.filter((m) => m.status === "finished");

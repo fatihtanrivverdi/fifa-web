@@ -27,12 +27,36 @@ not a black box:
 3. Summing the grid gives win/draw/loss probabilities and the most likely score.
 4. A short rationale is generated from the ratings, form and top scorer.
 
-## Data
+## Data sources
 
-All teams, players and fixtures live in `lib/data.ts` as **illustrative sample
-data** — there is no live feed. The accessor functions (`getTeam`, `getMatch`,
-…) form a clean seam, so this module can be swapped for a real football API
-later without changing the UI.
+The app reads all data through one async seam — `lib/source.ts` — so pages
+never care where the data comes from. Two providers implement the same
+`DataProvider` contract (`lib/providers/provider.ts`):
+
+- **Mock** (`lib/providers/mockProvider.ts`) — the bundled sample dataset in
+  `lib/data.ts`. Used by default.
+- **API-Football** (`lib/providers/apiFootball.ts`) — live fixtures, standings,
+  teams and player stats from [api-football.com](https://www.api-football.com/).
+
+Switch sources with environment variables (see `.env.example`):
+
+```bash
+DATA_SOURCE=api
+FOOTBALL_API_KEY=your_key_here
+```
+
+Behaviour:
+
+- Live API responses are fetched **server-side** and cached with Next.js ISR
+  (`revalidate`), which also keeps you under the rate limit.
+- The API key is server-only and never shipped to the browser.
+- If the live source is enabled but a request fails, the app **falls back to
+  mock data** so it never renders blank.
+- API-Football has no abstract attack/defense ratings, so those are derived
+  from each team's scoring/conceding rate in the standings to feed the model.
+
+> Local testing of the live API requires network egress to
+> `v3.football.api-sports.io`. On Vercel, outbound is open and it just works.
 
 ## Getting started
 
@@ -60,8 +84,16 @@ app/                 Next.js App Router pages
 components/           Reusable UI (MatchCard, ProbBar, FormRow)
 lib/
   types.ts           Domain types
+  config.ts          Env-driven configuration
+  source.ts          Async data seam (provider selection + fallback)
   data.ts            Mock dataset + accessors
   predict.ts         Poisson prediction model
+  stats.ts           Standings, leaderboards & title odds
+  providers/
+    provider.ts      DataProvider interface
+    mockProvider.ts  Mock-data provider
+    apiFootball.ts   Live API-Football provider
+    flags.ts         Country → flag emoji mapping
 ```
 
 > Predictions are for entertainment and demonstration only — not betting advice.

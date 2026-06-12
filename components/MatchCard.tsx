@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Match } from "@/lib/types";
-import { getTeam } from "@/lib/data";
+import { getTeam } from "@/lib/source";
 import { predictMatch } from "@/lib/predict";
 import ProbBar from "./ProbBar";
 
@@ -22,9 +22,11 @@ function formatKickoff(iso: string): string {
   });
 }
 
-export default function MatchCard({ match }: { match: Match }) {
-  const home = getTeam(match.homeTeamId);
-  const away = getTeam(match.awayTeamId);
+export default async function MatchCard({ match }: { match: Match }) {
+  const [home, away] = await Promise.all([
+    getTeam(match.homeTeamId),
+    getTeam(match.awayTeamId),
+  ]);
   if (!home || !away) return null;
 
   const prediction = predictMatch(home, away);

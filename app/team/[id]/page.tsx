@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getTeam, getPlayersByTeam, getMatchesForTeam, teams } from "@/lib/data";
+import { getTeam, getPlayersByTeam, getMatchesForTeam, getTeams } from "@/lib/source";
 import FormRow from "@/components/FormRow";
 import MatchCard from "@/components/MatchCard";
 
-export function generateStaticParams() {
+export const revalidate = 60;
+
+export async function generateStaticParams() {
+  const teams = await getTeams();
   return teams.map((t) => ({ id: t.id }));
 }
 
@@ -14,11 +17,13 @@ export default async function TeamPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const team = getTeam(id);
+  const team = await getTeam(id);
   if (!team) notFound();
 
-  const squad = getPlayersByTeam(team.id);
-  const teamMatches = getMatchesForTeam(team.id);
+  const [squad, teamMatches] = await Promise.all([
+    getPlayersByTeam(team.id),
+    getMatchesForTeam(team.id),
+  ]);
 
   const order = { GK: 0, DF: 1, MF: 2, FW: 3 } as const;
   const sortedSquad = [...squad].sort((a, b) => order[a.position] - order[b.position]);

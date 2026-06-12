@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getMatch, getTeam, getPlayersByTeam, matches } from "@/lib/data";
+import { getMatch, getTeam, getPlayersByTeam, getMatches } from "@/lib/source";
 import { predictMatch } from "@/lib/predict";
 import FormRow from "@/components/FormRow";
 import ProbBar from "@/components/ProbBar";
 
-export function generateStaticParams() {
+export const revalidate = 60;
+
+export async function generateStaticParams() {
+  const matches = await getMatches();
   return matches.map((m) => ({ id: m.id }));
 }
 
@@ -17,16 +20,22 @@ export default async function MatchPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const match = getMatch(id);
+  const match = await getMatch(id);
   if (!match) notFound();
 
-  const home = getTeam(match.homeTeamId);
-  const away = getTeam(match.awayTeamId);
+  const [home, away] = await Promise.all([
+    getTeam(match.homeTeamId),
+    getTeam(match.awayTeamId),
+  ]);
   if (!home || !away) notFound();
 
-  const prediction = predictMatch(home, away);
-  const homeKey = getPlayersByTeam(home.id).slice(0, 3);
-  const awayKey = getPlayersByTeam(away.id).slice(0, 3);
+  const [homeSquad, awaySquad] = await Promise.all([
+    getPlayersByTeam(home.id),
+    getPlayersByTeam(away.id),
+  ]);
+  const prediction = predictMatch(home, away, homeSquad, awaySquad);
+  const homeKey = homeSquad.slice(0, 3);
+  const awayKey = awaySquad.slice(0, 3);
 
   const comparison: { label: string; home: number; away: number }[] = [
     { label: "Overall rating", home: home.rating, away: away.rating },
@@ -150,7 +159,7 @@ export default async function MatchPage({
       <div className="section-title">Players to watch</div>
       <div className="cards">
         {[...homeKey, ...awayKey].map((p) => {
-          const team = getTeam(p.teamId)!;
+          const team = p.teamId === home.id ? home : away;
           return (
             <Link key={p.id} href={`/player/${p.id}`} className="card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

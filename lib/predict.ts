@@ -1,5 +1,4 @@
 import type { Team, Player, Result } from "./types";
-import { getPlayersByTeam } from "./data";
 
 /**
  * A transparent statistical prediction model.
@@ -60,13 +59,24 @@ function expectedGoals(attacker: Team, defender: Team, isHome: boolean): number 
   return Math.max(0.2, Math.min(xg, 4));
 }
 
-function topScorer(team: Team): Player | undefined {
-  const squad = getPlayersByTeam(team.id);
+function topScorer(squad: Player[]): Player | undefined {
   if (squad.length === 0) return undefined;
   return squad.reduce((best, p) => (p.stats.goals > best.stats.goals ? p : best));
 }
 
-export function predictMatch(home: Team, away: Team): Prediction {
+/**
+ * Predict a match outcome.
+ *
+ * Squads are optional: when provided, the explanation names each side's leading
+ * scorer. The probability maths depends only on team ratings, so the prediction
+ * works even when squad data isn't loaded (e.g. on list views).
+ */
+export function predictMatch(
+  home: Team,
+  away: Team,
+  homeSquad: Player[] = [],
+  awaySquad: Player[] = [],
+): Prediction {
   const homeXG = expectedGoals(home, away, true);
   const awayXG = expectedGoals(away, home, false);
 
@@ -114,6 +124,8 @@ export function predictMatch(home: Team, away: Team): Prediction {
       homeXG,
       awayXG,
       likely,
+      homeSquad,
+      awaySquad,
     }),
   };
 }
@@ -132,14 +144,17 @@ function buildExplanation(
     homeXG: number;
     awayXG: number;
     likely: { home: number; away: number };
+    homeSquad: Player[];
+    awaySquad: Player[];
   },
 ): string {
   const favourite = ctx.homeWin >= ctx.awayWin ? home : away;
   const underdog = favourite.id === home.id ? away : home;
   const favProb = favourite.id === home.id ? ctx.homeWin : ctx.awayWin;
+  const favSquad = favourite.id === home.id ? ctx.homeSquad : ctx.awaySquad;
 
   const ratingGap = favourite.rating - underdog.rating;
-  const star = topScorer(favourite);
+  const star = topScorer(favSquad);
 
   const parts: string[] = [];
 
