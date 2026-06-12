@@ -21,6 +21,10 @@ export default function RootLayout({
             <Link href="/" className="logo">
               <span className="dot">⚽</span> World Cup <span className="dot">AI</span> Predictor
             </Link>
+            <nav className="main-nav">
+              <Link href="/">Matches</Link>
+              <Link href="/stats">Statistics</Link>
+            </nav>
             <span className="tag">2026 · powered by a Poisson model</span>
           </div>
         </header>
